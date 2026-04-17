@@ -1,0 +1,7 @@
+datasets
+matplotlib
+openai
+pdf2image
+pillow
+pytesseract
+python-dotenv
