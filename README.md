@@ -1,99 +1,45 @@
-# OCR + извлечение полей и QA по чекам
+# Reading receipts with OCR and a local language model
 
-<p align="center">
-  <img src="assets/project-banner.svg" alt="Баннер проекта" width="100%">
-</p>
+[Read in Russian](README_RU.md)
 
-<p align="center">
-  Ноутбук-ориентированный MVP для <code>Document AI</code>: OCR, извлечение ключевых полей из чека и краткий ответ по содержимому документа.
-</p>
+![Receipt processing with Tesseract and Qwen](assets/project-banner-en.svg)
 
-## О проекте
+This notebook turns a scanned receipt into four JSON fields and uses them to answer a question about the purchase. In the five examples I checked, every response was valid JSON. **None matched all four reference fields.**
 
-В этом проекте собран рабочий `MVP` для анализа чеков на базе датасета `jsdnrs/ICDAR2019-SROIE`. Пайплайн начинается с предобработки изображения и OCR через `pytesseract`, затем локальная LLM извлекает структурированные поля из текста чека, после чего выполняется базовая валидация и формируется краткий ответ на вопрос по документу.
+[Open the notebook](receipt-ocr-qa-mvp.ipynb) | [See the sample receipt](assets/sample-receipt.png)
 
-Проект показывает прикладной сценарий `Document AI`, где изображение документа преобразуется в текст, текст - в JSON со значимыми полями, а затем используется для простого question answering по уже извлечённым данным.
+## From a scan to an answer
 
-## Что реализовано
+1. Load a receipt from `jsdnrs/ICDAR2019-SROIE` and preprocess the image with Pillow.
+2. Run Tesseract through `pytesseract` to extract the text.
+3. Ask a local `qwen2.5:7b` model for the company, address, date and total. The notebook uses the OpenAI SDK with a compatible local endpoint.
+4. Validate the output, record extraction problems and compare the fields against the reference.
+5. Answer a question using the extracted data.
 
-- загрузка и использование датасета `ICDAR2019-SROIE`;
-- предобработка изображения чека перед OCR;
-- извлечение текста через `pytesseract`;
-- извлечение полей `company`, `address`, `date`, `total` через локальную LLM;
-- базовая валидация результата и фиксация проблем извлечения;
-- краткий QA по извлечённым данным;
-- простая оценка качества на нескольких примерах.
+## What the five examples showed
 
-## Pipeline
+| Check | Matches | Rate |
+| --- | ---: | ---: |
+| JSON parsed successfully | 5/5 | 100% |
+| All four fields matched | 0/5 | 0% |
+| `company` | 1/5 | 20% |
+| `address` | 1/5 | 20% |
+| `date` | 2/5 | 40% |
+| `total` | 2/5 | 40% |
 
-`image -> preprocess -> OCR -> LLM extraction -> validation -> QA -> metrics`
+This is a small diagnostic sample. It shows why checking the output format alone misses mistakes in the extracted values. A wrong total can still produce a convincing answer to a purchase question.
 
-## Кратко о проекте
+## Run locally
 
-| Параметр | Значение |
-| --- | --- |
-| Задача | OCR и структурированное извлечение данных из чеков |
-| Датасет | `jsdnrs/ICDAR2019-SROIE` |
-| OCR | `pytesseract` |
-| LLM | локальная модель через `OpenAI-compatible API` |
-| Модель в ноутбуке | `qwen2.5:7b` |
-| Поля извлечения | `company`, `address`, `date`, `total` |
-| Формат результата | JSON |
-| QA | краткий ответ по извлечённым полям |
+Install Tesseract OCR, copy [.env.example](.env.example) to `.env` and install the Python dependencies.
 
-## Пример документа
-
-<p align="center">
-  <img src="assets/sample-receipt.png" alt="Пример чека из датасета SROIE" width="34%">
-</p>
-
-На примере из ноутбука пайплайн:
-
-- извлекает OCR-текст из изображения чека;
-- просит модель вернуть только JSON с нужными полями;
-- сравнивает предсказание с `ground truth`;
-- формирует краткий ответ по вопросу пользователя.
-
-## Результаты из ноутбука
-
-В сохранённых output ноутбука проверка выполнена на `5` примерах:
-
-- успешный JSON: `100%`;
-- совпали все поля сразу: `0%`;
-- `company`: `20%`;
-- `address`: `20%`;
-- `date`: `40%`;
-- `total`: `40%`.
-
-Это честно показывает статус проекта: пайплайн уже рабочий, но качество извлечения пока находится на уровне `MVP`, а не финального production-решения.
-
-## Структура репозитория
-
-```text
-.
-|-- assets/
-|   |-- project-banner.svg
-|   `-- sample-receipt.png
-|-- receipt-ocr-qa-mvp.ipynb
-|-- requirements.txt
-|-- .env.example
-|-- .gitignore
-`-- README.md
-```
-
-## Как запустить
-
-1. Установить `Tesseract OCR`.
-2. Создать `.env` по образцу `.env.example`.
-3. Установить зависимости:
-
-```bash
+```powershell
 python -m venv .venv
-.venv\Scripts\activate
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-4. Проверить переменные окружения:
+Check the executable path and the local model server. The example uses these Windows settings.
 
 ```text
 TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
@@ -102,28 +48,4 @@ LLM_API_KEY=ollama
 LLM_MODEL=qwen2.5:7b
 ```
 
-5. Открыть `receipt-ocr-qa-mvp.ipynb` и запустить ноутбук сверху вниз.
-
-Примечание: в текущей версии ноутбука URL и модель LLM частично зафиксированы прямо в коде, поэтому `.env` в первую очередь нужен для пути к `Tesseract`. Если захочешь, потом можно легко вынести остальные параметры из ноутбука в переменные окружения.
-
-## Стек
-
-`Python` `Jupyter` `pytesseract` `Pillow` `OpenAI SDK` `datasets` `OCR` `Document AI`
-
-## Что показывает проект
-
-Этот проект демонстрирует навыки:
-
-- построения простого `Document AI`-пайплайна;
-- интеграции классического OCR и LLM-извлечения полей;
-- работы с изображениями документов и их предобработкой;
-- проектирования структурированного вывода через JSON-схему;
-- базовой валидации и оценки качества извлечения.
-
-## Что можно улучшить дальше
-
-- заменить или усилить OCR-модель для более стабильного текста;
-- добавить нормализацию чисел, дат и адресов перед сравнением с эталоном;
-- увеличить объём оценки и считать более устойчивые метрики;
-- вынести пайплайн из ноутбука в отдельный интерфейс или API;
-- использовать специализированную модель для `document understanding` вместо общего LLM-подхода.
+Make sure the model is available at the configured endpoint. Open [receipt-ocr-qa-mvp.ipynb](receipt-ocr-qa-mvp.ipynb) in Jupyter and run the cells in order. Some cells set the server URL and model directly, so check the notebook as well as `.env` if you change either one.
